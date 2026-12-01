@@ -1,0 +1,199 @@
+---
+title: "Assignment 7: ARIMA Forecasting of U.S. LNG Exports"
+author: "Kathan Patel"
+date: "December 1, 2026"
+output:
+  html_document:
+    self_contained: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.width = 8,
+  fig.height = 5
+)
+options(scipen = 999)
+```
+
+## Import the Data
+
+```{r import-data}
+library(readxl)
+library(forecast)
+
+lng <- read_excel(
+  "US_LNG_Export_Volumes_2017_2025.xlsx",
+  sheet = "Monthly Data"
+)
+
+korea_ts <- ts(lng$South_Korea, start = c(2017, 1), frequency = 12)
+india_ts <- ts(lng$India, start = c(2017, 1), frequency = 12)
+china_ts <- ts(lng$China, start = c(2017, 1), frequency = 12)
+
+head(lng)
+```
+
+The data contains monthly U.S. LNG export volumes to South Korea, India and China from January 2017 through December 2025. The unit is million cubic feet.
+
+## South Korea
+
+### 1. ARIMA Model and Output
+
+```{r korea-model}
+korea_fit <- auto.arima(korea_ts)
+summary(korea_fit)
+```
+
+The selected model is ARIMA(0,1,1). The middle value of 1 means the data was differenced once. The model also has one moving-average term. The MA coefficient is about -0.732. The AICc is 2285.15, which is one of the values used by `auto.arima()` to choose the model.
+
+### 2. Residual Analysis
+
+```{r korea-residuals}
+checkresiduals(korea_fit)
+```
+
+The residuals are mostly around zero. The residual ACF does not show a strong remaining pattern. The Ljung-Box p-value is 0.246, which is above 0.05, so the residuals look reasonably random. The model is not perfect, but the residual test does not show a major problem.
+
+### 3. Five-Month Forecast
+
+```{r korea-forecast}
+korea_forecast <- forecast(korea_fit, h = 5)
+
+korea_table <- data.frame(
+  Month = c("Jan 2026", "Feb 2026", "Mar 2026", "Apr 2026", "May 2026"),
+  Forecast = round(as.numeric(korea_forecast$mean), 0)
+)
+
+korea_table
+plot(korea_forecast, main = "South Korea ARIMA Forecast")
+```
+
+The forecast is about 21,371 million cubic feet for each of the next five months. The forecast stays flat because of the ARIMA model that was selected. The shaded area gets wider because forecasts become less certain farther into the future.
+
+### 4. Accuracy
+
+```{r korea-accuracy}
+round(accuracy(korea_fit), 2)
+```
+
+The RMSE is about 10,218 and the MAE is about 8,030. The MASE is 0.70, which is below 1 and suggests that the ARIMA model performs better than a simple naïve benchmark on the fitted data.
+
+## India
+
+### 1. ARIMA Model and Output
+
+```{r india-model}
+india_fit <- auto.arima(india_ts)
+summary(india_fit)
+```
+
+The selected model is ARIMA(1,1,1). The data was differenced once, and the model includes one autoregressive term and one moving-average term. The AR coefficient is about 0.324 and the MA coefficient is about -0.847. The AICc is 2164.97.
+
+### 2. Residual Analysis
+
+```{r india-residuals}
+checkresiduals(india_fit)
+```
+
+Most residuals are near zero, but the Ljung-Box p-value is about 0.040. Since this is below 0.05, some pattern may still remain in the residuals. This means the India model is useful, but it does not explain everything in the series.
+
+### 3. Five-Month Forecast
+
+```{r india-forecast}
+india_forecast <- forecast(india_fit, h = 5)
+
+india_table <- data.frame(
+  Month = c("Jan 2026", "Feb 2026", "Mar 2026", "Apr 2026", "May 2026"),
+  Forecast = round(as.numeric(india_forecast$mean), 0)
+)
+
+india_table
+plot(india_forecast, main = "India ARIMA Forecast")
+```
+
+The forecast rises from about 12,793 in January 2026 to about 13,724 in May 2026. The increases get smaller over the five months, so the forecast starts to level off.
+
+### 4. Accuracy
+
+```{r india-accuracy}
+round(accuracy(india_fit), 2)
+```
+
+The RMSE is about 5,771 and the MAE is about 3,985. The MASE is 0.57. MAPE is shown as infinity because the India series contains zero values, so percentage error cannot be calculated for those months. RMSE and MAE are more useful here.
+
+## China
+
+### 1. ARIMA Model and Output
+
+```{r china-model}
+china_fit <- auto.arima(china_ts)
+summary(china_fit)
+```
+
+The selected model is ARIMA(1,0,0) with a non-zero mean. The series was not differenced, and the model uses one autoregressive term. The AR coefficient is about 0.767, which means recent values have an effect on the next value. The model mean is about 11,895 and the AICc is 2281.53.
+
+### 2. Residual Analysis
+
+```{r china-residuals}
+checkresiduals(china_fit)
+```
+
+The residuals are spread around zero, although there are some large errors. The Ljung-Box p-value is about 0.947, which is well above 0.05. This suggests that there is not much pattern left in the residuals.
+
+### 3. Five-Month Forecast
+
+```{r china-forecast}
+china_forecast <- forecast(china_fit, h = 5)
+
+china_table <- data.frame(
+  Month = c("Jan 2026", "Feb 2026", "Mar 2026", "Apr 2026", "May 2026"),
+  Forecast = round(as.numeric(china_forecast$mean), 0)
+)
+
+china_table
+plot(china_forecast, main = "China ARIMA Forecast")
+```
+
+The point forecast increases from about 2,776 in January 2026 to about 8,745 in May 2026. The forecast is moving back toward the model's average. The prediction interval is wide, which shows that China's LNG exports have been difficult to predict.
+
+### 4. Accuracy
+
+```{r china-accuracy}
+round(accuracy(china_fit), 2)
+```
+
+The RMSE is about 9,052 and the MAE is about 6,850. The MASE is 0.43. MAPE is infinite because China also has months with zero exports, so RMSE and MAE give a clearer accuracy comparison.
+
+## Accuracy Summary
+
+```{r accuracy-summary}
+korea_accuracy <- accuracy(korea_fit)
+india_accuracy <- accuracy(india_fit)
+china_accuracy <- accuracy(china_fit)
+
+accuracy_summary <- data.frame(
+  Series = c("South Korea", "India", "China"),
+  RMSE = c(
+    korea_accuracy[1, "RMSE"],
+    india_accuracy[1, "RMSE"],
+    china_accuracy[1, "RMSE"]
+  ),
+  MAE = c(
+    korea_accuracy[1, "MAE"],
+    india_accuracy[1, "MAE"],
+    china_accuracy[1, "MAE"]
+  ),
+  MASE = c(
+    korea_accuracy[1, "MASE"],
+    india_accuracy[1, "MASE"],
+    china_accuracy[1, "MASE"]
+  )
+)
+
+round(accuracy_summary, 2)
+```
+
+India has the lowest RMSE and MAE, while China has the lowest MASE. The three countries have different export levels, so their error sizes should not be treated as a perfect country-to-country comparison. Overall, the ARIMA models give reasonable short-term forecasts, but the India residual test shows that there is still room for improvement.
